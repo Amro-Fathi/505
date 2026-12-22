@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>505</title>
+    <meta
+      name="claude:search"
+      content="A lyric player that looks like a command shell. Lines type themselves out one by one. Type commands to play, pause, step, add audio or write your own lines." />
+    <style>
+      :root {
+        color-scheme: dark;
+        box-sizing: border-box;
+        padding: env(safe-area-inset-top, 0) 0 env(safe-area-inset-bottom, 0);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #0c0c0c;
+        color: #ccc;
+        font:
+          16px/1.6 "Cascadia Mono",
+          Consolas,
+          Menlo,
+          monospace;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+      }
+      #out {
+        flex: 1;
+        overflow: auto;
+        padding: 16px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .dim {
+        color: #777;
+      }
+      .lyric {
+        color: var(--text, #fff);
+        text-shadow: 0 0 6px color-mix(in srgb, var(--text, #fff) 50%, transparent);
+      }
+      .typing::after {
+        content: "█";
+        animation: blink 1s steps(2) infinite;
+      }
+      @keyframes blink {
+        50% {
+          opacity: 0;
+        }
+      }
+      #row {
+        display: flex;
+        gap: 8px;
+        padding: 8px 16px;
+      }
+      #cmd {
+        flex: 1;
+        min-width: 0;
+        background: none;
+        border: 0;
+        outline: 0;
+        color: #fff;
+        font: inherit;
+      }
+      #row:focus-within {
+        background: #181818;
+      }
+      #keys {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        padding: 4px 12px 12px;
+      }
+      button {
+        font: inherit;
+        color: #999;
+        background: none;
+        border: 1px solid #333;
+        padding: 2px 10px;
+        cursor: pointer;
+      }
+      button:focus-visible {
+        outline: 2px solid #fff;
+      }
+      textarea {
+        width: calc(100% - 32px);
+        margin: 0 16px;
+        height: 35vh;
+        background: #111;
+        color: #fff;
+        border: 1px solid #444;
+        font: inherit;
+        padding: 8px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      :root {
+        --text: #4cff7a;
+      }
+      html {
+        background: #000;
+      }
+      body {
+        height: calc(100% - 24px);
+        margin: 12px;
+        border: 1px solid var(--text);
+        border-radius: 10px;
+        overflow: hidden;
+        background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--text) 12%, #050807), #030403 75%);
+        box-shadow: 0 0 30px color-mix(in srgb, var(--text) 35%, transparent);
+      }
+      body::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background: repeating-linear-gradient(#0000 0 2px, #0006 2px 3px), radial-gradient(#0000 60%, #000b);
+      }
+      body::before {
+        content: "";
+        position: fixed;
+        left: 0;
+        right: 0;
+        top: -120px;
+        height: 120px;
+        pointer-events: none;
+        background: linear-gradient(#0000, color-mix(in srgb, var(--text) 9%, transparent), #0000);
+        animation: beam 7s linear infinite;
+      }
+      @keyframes beam {
+        to {
+          transform: translateY(calc(100vh + 120px));
+        }
+      }
+      #top {
+        display: flex;
+        justify-content: space-between;
+        padding: 6px 14px;
+        background: var(--text);
+        color: #000;
+        font-weight: 700;
+      }
+      #bar {
+        height: 2px;
+        width: 0;
+        background: var(--text);
+        box-shadow: 0 0 10px var(--text);
+        transition: width 0.4s;
+      }
+      .dim {
+        color: color-mix(in srgb, var(--text) 55%, #555);
+      }
+      .lyric {
+        font-size: clamp(1.15rem, 3.2vw, 2rem);
+        transition: opacity 0.5s;
+      }
+      .lyric::before {
+        content: "> ";
+        opacity: 0.5;
+      }
+      .lyric.old {
+        opacity: 0.35;
+        font-size: 1rem;
+      }
+      .banner {
+        color: var(--text);
+        white-space: pre;
+        line-height: 1.1;
+        text-shadow: 0 0 12px var(--text);
+        margin-bottom: 12px;
+      }
+      #row label {
+        color: var(--text);
+      }
+      #cmd {
+        caret-color: var(--text);
+      }
+      button {
+        color: var(--text);
+        border-color: color-mix(in srgb, var(--text) 35%, transparent);
+      }
+      button:hover {
+        background: var(--text);
+        color: #000;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        body::before {
+          display: none;
+        }
+      }
+      body {
+        height: 100%;
+        margin: 0;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+        background: #0c0c0c;
+      }
+      body::before,
+      body::after,
+      #top,
+      .banner {
+        display: none;
+      }
+      .lyric {
+        font-size: 1.15rem;
+        text-shadow: none;
+      }
+      .lyric.old {
+        opacity: 0.45;
+        font-size: 1.15rem;
+      }
+      #bar {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="top" aria-hidden="true"><span>C:\room505\cmd.exe</span><span>_ □ ×</span></div>
+    <div id="bar"></div>
+    <div id="out" aria-live="polite"></div>
+    <textarea id="words" hidden aria-label="Your lines, one per row"></textarea>
+    <div id="row">
+      <label for="cmd">C:\room505&gt;</label><input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="type start" />
+    </div>
+    <div id="keys"></div>
+    <input type="file" id="file" accept="audio/*" hidden /><audio id="audio"></audio>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      // Original verses
+      const LINES = [
+        "Headlights cut the desert open",
+        "The radio is losing its mind",
+        "Every mile sounds like your name",
+        "I left the city half asleep",
+        "A paper map I never read",
+        "The moon keeps pace beside the car",
+        "I rehearse the things I never said",
+        "None of them come out right",
+        "One neon sign still awake",
+        "The clerk slides me a silver key",
+        "The stairs complain beneath my shoes",
+        "The hallway hums in amber light",
+        "Each door is keeping someone’s secret",
+        "I count the numbers as I pass",
+        "My heart is louder than the floor",
+        "What if the room is empty now",
+        "What if you left the lamp on",
+        "What if I am far too late",
+        "The walls are leaning in to listen",
+        "The bulbs are burning red",
+        "I cannot turn around tonight",
+        "Five, zero, five on the door",
+        "I knock, and the whole night opens",
+        "And there is only light",
+      ];
+      const a = $("audio"),
+        out = $("out"),
+        words = $("words");
+      words.value = LINES.join("\n");
+      let lines = [],
+        i = -1,
+        timer,
+        typer,
+        pending,
+        speed = 1,
+        tint = 1,
+        at = 0;
+      const past = [],
+        speeds = { slow: 0.6, normal: 1, fast: 1.8 },
+        tints = { white: "#fff", green: "#4cff7a", amber: "#ffb000", blue: "#7fd4ff" };
+      function print(text, cls = "dim") {
+        const d = document.createElement("div");
+        d.className = cls;
+        d.textContent = text;
+        out.append(d);
+        out.scrollTop = out.scrollHeight;
+        return d;
+      }
+      function finish() {
+        clearInterval(typer);
+        if (pending) {
+          pending.d.textContent = pending.t;
+          pending.d.classList.remove("typing");
+          pending = null;
+        }
+      }
+      function type(text) {
+        finish();
+        out.querySelectorAll(".lyric").forEach((e) => e.classList.add("old"));
+        const d = print("", "lyric typing");
+        let c = 0;
+        pending = { d, t: text };
+        typer = setInterval(() => {
+          d.textContent = text.slice(0, ++c);
+          out.scrollTop = out.scrollHeight;
+          if (c >= text.length) finish();
+        }, 45 / speed);
+      }
+      function show(n) {
+        if (n < 0 || n >= lines.length) return;
+        i = n;
+        $("bar").style.width = ((n + 1) / lines.length) * 100 + "%";
+        type(lines[i].s);
+      }
+      function pause() {
+        clearTimeout(timer);
+        timer = null;
+        a.pause();
+      }
+      function auto() {
+        timer = setTimeout(
+          () => {
+            if (i >= lines.length - 1) {
+              timer = null;
+              print("-- end --");
+              return;
+            }
+            show(i + 1);
+            auto();
+          },
+          (lines[i].s.length * 45 + 1600) / speed,
+        );
+      }
+      function play() {
+        if (!lines.length || a.ended || (!a.src && !timer && i >= lines.length - 1)) return start();
+        if (a.src) a.play().catch(() => print("Could not play that audio file."));
+        else if (!timer) auto();
+      }
+      function start() {
+        pause();
+        finish();
+        out.textContent = "";
+        words.hidden = true;
+        let timed = false;
+        lines = words.value
+          .split("\n")
+          .map((r) => {
+            const m = r.match(/^\s*\[(\d+):(\d+(?:\.\d+)?)\](.*)/);
+            if (m) timed = true;
+            return m ? { t: +m[1] * 60 + +m[2], s: m[3].trim() } : { t: null, s: r.trim() };
+          })
+          .filter((l) => l.s);
+        if (timed) lines = lines.filter((l) => l.t !== null).sort((x, y) => x.t - y.t);
+        if (!lines.length) lines = LINES.map((s) => ({ t: null, s }));
+        i = -1;
+        if (a.src) {
+          if (!timed && isFinite(a.duration)) lines.forEach((l, k) => (l.t = (a.duration * k) / lines.length));
+          a.currentTime = 0;
+          play();
+        } else {
+          show(0);
+          auto();
+        }
+      }
+      function step(n) {
+        if (!lines.length) return start();
+        if (n < 0 || n >= lines.length) return;
+        if (a.src && lines[n].t !== null) a.currentTime = lines[n].t;
+        show(n);
+        if (timer) {
+          clearTimeout(timer);
+          auto();
+        }
+      }
+      const commands = {
+        start,
+        play,
+        pause,
+        next: () => step(i + 1),
+        back: () => step(i - 1),
+        audio: () => $("file").click(),
+        edit: () => {
+          words.hidden = !words.hidden;
+          print(words.hidden ? "Lines saved. Type start." : "Edit the lines, then type start. [mm:ss] times a line.");
+        },
+        clear: () => {
+          finish();
+          out.textContent = "";
+        },
+        speed: (v) => {
+          const n = Object.keys(speeds);
+          if (!Object.hasOwn(speeds, v)) v = n[(n.indexOf(Object.keys(speeds).find((k) => speeds[k] === speed)) + 1) % n.length];
+          speed = speeds[v];
+          print("Typing speed: " + v);
+        },
+        color: (v) => {
+          const n = Object.keys(tints);
+          tint = n.includes(v) ? n.indexOf(v) : (tint + 1) % n.length;
+          document.body.style.setProperty("--text", tints[n[tint]]);
+          print("Text color: " + n[tint]);
+        },
+        status: () =>
+          print(
+            lines.length
+              ? "[" + "#".repeat(Math.round(((i + 1) / lines.length) * 20)).padEnd(20, ".") + "] line " + (i + 1) + " of " + lines.length
+              : "Not started yet.",
+          ),
+        help: () =>
+          print(
+            "start / play / pause     run the lyrics\nnext / back              step one line\nspeed slow|normal|fast   typing speed\ncolor white|green|amber|blue\nstatus                   progress\naudio / edit / clear     your song, your lines, wipe\nUp arrow repeats a command, Tab completes it.",
+          ),
+      };
+      function run(name) {
+        const line = name.trim().toLowerCase();
+        if (!line) return step(i + 1);
+        if (past.at(-1) !== line) past.push(line);
+        at = past.length;
+        print("C:\\room505> " + line);
+        const [c, v] = line.split(/\s+/);
+        Object.hasOwn(commands, c) ? commands[c](v) : print("'" + c + "' is not a command. Type help.");
+      }
+      $("cmd").onkeydown = (e) => {
+        const box = e.target;
+        if (e.key === "Enter") {
+          run(box.value);
+          box.value = "";
+        } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+          e.preventDefault();
+          at = Math.max(0, Math.min(past.length, at + (e.key === "ArrowUp" ? -1 : 1)));
+          box.value = past[at] || "";
+        } else if (e.key === "Tab" && !e.shiftKey && box.value) {
+          const m = Object.keys(commands).find((k) => k.startsWith(box.value.toLowerCase()));
+          if (m && m !== box.value) {
+            e.preventDefault();
+            box.value = m;
+          }
+        }
+      };
+      out.onclick = () => {
+        if (!String(getSelection())) $("cmd").focus();
+      };
+      Object.keys(commands).forEach((n) => {
+        const b = document.createElement("button");
+        b.textContent = n;
+        b.onclick = () => run(n);
+        $("keys").append(b);
+      });
+      $("file").onchange = (e) => {
+        const f = e.target.files[0];
+        if (f) {
+          pause();
+          a.src = URL.createObjectURL(f);
+          print("Loaded " + f.name + ". Type start.");
+        }
+      };
+      a.ontimeupdate = () => {
+        let n = -1;
+        lines.forEach((l, k) => {
+          if (l.t !== null && l.t <= a.currentTime) n = k;
+        });
+        if (n >= 0 && n !== i) show(n);
+      };
+      print("█████   ███   █████\n█      █   █  █\n████   █   █  ████\n    █  █   █      █\n████    ███   ████", "banner");
+      print("Room 505 [lyric shell]\nType start and press Enter. Type help for commands.");
+      $("cmd").focus();
+    </script>
+  </body>
+</html>
