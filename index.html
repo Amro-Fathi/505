@@ -227,7 +227,16 @@
     <div id="top" aria-hidden="true"><span>C:\room505\cmd.exe</span><span>_ □ ×</span></div>
     <div id="bar"></div>
     <div id="out" aria-live="polite"></div>
-    <textarea id="words" hidden aria-label="Your lines, one per row"></textarea>
+    <textarea id="words" hidden aria-label="Your lines, one per row">
+      But I crumble completely when you cry
+It seems like once again you've had to greet me with goodbye
+I'm always just about to go and spoil the surprise
+Take my hands off of your eyes too soon
+I'm going back to 505
+If it's a seven hour flight or a forty-five minute drive
+In my imagination, you're waitin' lyin' on your side
+With your hands between your thighs and a smile
+    </textarea>
     <div id="row">
       <label for="cmd">C:\room505&gt;</label><input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="type start" />
     </div>
@@ -235,45 +244,45 @@
     <input type="file" id="file" accept="audio/*" hidden /><audio id="audio"></audio>
     <script>
       const $ = (id) => document.getElementById(id);
-      // Original verses
-      const LINES = [
-        "Headlights cut the desert open",
-        "The radio is losing its mind",
-        "Every mile sounds like your name",
-        "I left the city half asleep",
-        "A paper map I never read",
-        "The moon keeps pace beside the car",
-        "I rehearse the things I never said",
-        "None of them come out right",
-        "One neon sign still awake",
-        "The clerk slides me a silver key",
-        "The stairs complain beneath my shoes",
-        "The hallway hums in amber light",
-        "Each door is keeping someone’s secret",
-        "I count the numbers as I pass",
-        "My heart is louder than the floor",
-        "What if the room is empty now",
-        "What if you left the lamp on",
-        "What if I am far too late",
-        "The walls are leaning in to listen",
-        "The bulbs are burning red",
-        "I cannot turn around tonight",
-        "Five, zero, five on the door",
-        "I knock, and the whole night opens",
-        "And there is only light",
-      ];
       const a = $("audio"),
         out = $("out"),
         words = $("words");
-      words.value = LINES.join("\n");
+        a.volume = 0.5;
+      words.placeholder = "Paste your lines here, one per row. The first row plays first.";
       let lines = [],
         i = -1,
         timer,
         typer,
         pending,
-        speed = 1,
+        speed = 0.7,
         tint = 1,
-        at = 0;
+        at = 0,
+        sync = null,
+        startAt = 0,
+        endAt = 0;
+      try {
+        endAt = +localStorage.getItem("505-to") || 0;
+        startAt = +localStorage.getItem("505-from") || 0;
+        const saved = localStorage.getItem("505-lines") || "";
+        if (saved && !saved.includes("Headlights cut the desert open")) words.value = saved;
+      } catch {}
+      words.oninput = () => save();
+      const save = () => {
+        try {
+          localStorage.setItem("505-lines", words.value);
+        } catch {}
+      };
+      // Loads song.mp3 automatically when it sits next to this page
+      const probe = new Audio();
+
+      probe.onloadedmetadata = () => {
+        if (!a.src) {
+          a.src = "song.mp3";
+          print("Found song.mp3. Type start, or sync to match the lines.");
+        }
+      };
+      probe.src = "song.mp3";
+      const DELAY = 3; // seconds each line waits when a song plays
       const past = [],
         speeds = { slow: 0.6, normal: 1, fast: 1.8 },
         tints = { white: "#fff", green: "#4cff7a", amber: "#ffb000", blue: "#7fd4ff" };
@@ -327,7 +336,7 @@
             show(i + 1);
             auto();
           },
-          (lines[i].s.length * 45 + 1600) / speed,
+          (lines[i].s.length * 45 + 10000) / speed,
         );
       }
       function play() {
@@ -335,7 +344,40 @@
         if (a.src) a.play().catch(() => print("Could not play that audio file."));
         else if (!timer) auto();
       }
+      function stamp() {
+        const t = a.currentTime,
+          m = Math.floor(t / 60);
+        const l = sync.list[sync.k++];
+        type(l);
+        sync.done.push("[" + String(m).padStart(2, "0") + ":" + (t - m * 60).toFixed(2).padStart(5, "0") + "] " + l);
+        if (sync.k === sync.list.length) {
+          words.value = sync.done.join("\n");
+          save();
+          lines = [];
+          sync = null;
+          print("Synced and saved. Type start to play it back.");
+        }
+      }
+      function startSync() {
+        if (!a.src) return print("Add your song first: type audio.");
+        pause();
+        finish();
+        out.textContent = "";
+        words.hidden = true;
+        const list = words.value
+          .split("\n")
+          .map((r) => r.replace(/^\s*\[[\d:.]+\]/, "").trim())
+          .filter(Boolean);
+        if (!list.length) return print("No lines yet. Type edit.");
+        sync = { list, done: [], k: 0 };
+        lines = [];
+        print("Press Enter each time a line begins. Type stop to cancel.");
+        a.currentTime = startAt;
+        a.play().catch(() => print("Could not play that audio file."));
+        $("cmd").focus();
+      }
       function start() {
+        sync = null;
         pause();
         finish();
         out.textContent = "";
@@ -350,11 +392,20 @@
           })
           .filter((l) => l.s);
         if (timed) lines = lines.filter((l) => l.t !== null).sort((x, y) => x.t - y.t);
-        if (!lines.length) lines = LINES.map((s) => ({ t: null, s }));
+        if (!lines.length) {
+          words.hidden = false;
+          words.focus();
+          return print("Paste your lines in the box, then type start.");
+        }
+        if (a.src && timed) {
+          const part = lines.filter((l) => l.t >= startAt - 0.5 && (!endAt || l.t < endAt));
+          if (part.length) lines = part;
+        }
         i = -1;
         if (a.src) {
-          if (!timed && isFinite(a.duration)) lines.forEach((l, k) => (l.t = (a.duration * k) / lines.length));
-          a.currentTime = 0;
+          if (!timed && isFinite(a.duration))
+            lines.forEach((l, k) => (l.t = startAt + (Math.max(0, (endAt || a.duration) - startAt) * k) / lines.length));
+          a.currentTime = startAt;
           play();
         } else {
           show(0);
@@ -375,11 +426,35 @@
         start,
         play,
         pause,
+        sync: startSync,
+        stop: () => {
+          sync = null;
+          pause();
+          print("Stopped.");
+        },
+        part: (v, w) => {
+          const secs = (x) => {
+            const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)$/.exec(x || "");
+            return m ? (+m[1] || 0) * 60 + +m[2] : NaN;
+          };
+          const from = secs(v),
+            to = w ? secs(w) : 0;
+          if (isNaN(from) || isNaN(to) || (w && to <= from))
+            return print("Type part, a start and an end, like part 1:30 2:10. part 0 plays the whole song.");
+          startAt = from;
+          endAt = to;
+          try {
+            localStorage.setItem("505-from", from);
+            localStorage.setItem("505-to", to);
+          } catch {}
+          print("Part set. Type start.");
+        },
         next: () => step(i + 1),
         back: () => step(i - 1),
         audio: () => $("file").click(),
         edit: () => {
           words.hidden = !words.hidden;
+          if (words.hidden) save();
           print(words.hidden ? "Lines saved. Type start." : "Edit the lines, then type start. [mm:ss] times a line.");
         },
         clear: () => {
@@ -406,17 +481,17 @@
           ),
         help: () =>
           print(
-            "start / play / pause     run the lyrics\nnext / back              step one line\nspeed slow|normal|fast   typing speed\ncolor white|green|amber|blue\nstatus                   progress\naudio / edit / clear     your song, your lines, wipe\nUp arrow repeats a command, Tab completes it.",
+            "start / play / pause     run the lyrics\nnext / back              step one line\nspeed slow|normal|fast   typing speed\ncolor white|green|amber|blue\nstatus                   progress\naudio / edit / clear     your song, your lines, wipe\nsync / stop              time each line to the song\npart 1:30 2:10           play only that part\nUp arrow repeats a command, Tab completes it.",
           ),
       };
       function run(name) {
         const line = name.trim().toLowerCase();
-        if (!line) return step(i + 1);
+        if (!line) return sync ? stamp() : step(i + 1);
         if (past.at(-1) !== line) past.push(line);
         at = past.length;
         print("C:\\room505> " + line);
-        const [c, v] = line.split(/\s+/);
-        Object.hasOwn(commands, c) ? commands[c](v) : print("'" + c + "' is not a command. Type help.");
+        const [c, v, w] = line.split(/\s+/);
+        Object.hasOwn(commands, c) ? commands[c](v, w) : print("'" + c + "' is not a command. Type help.");
       }
       $("cmd").onkeydown = (e) => {
         const box = e.target;
@@ -453,9 +528,16 @@
         }
       };
       a.ontimeupdate = () => {
+        if (endAt && !a.paused && a.currentTime >= endAt) {
+          a.pause();
+          sync = null;
+          print("-- end --");
+          return;
+        }
+        if (sync) return;
         let n = -1;
         lines.forEach((l, k) => {
-          if (l.t !== null && l.t <= a.currentTime) n = k;
+          if (l.t !== null && l.t + DELAY <= a.currentTime) n = k;
         });
         if (n >= 0 && n !== i) show(n);
       };
